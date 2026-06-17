@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Éire Flora · Plant Scanner</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Inter:wght@300;400;500;600&display=swap');
+:root{--bog:#1a2e1a;--moss:#2d4a2d;--lichen:#4a7a4a;--clover:#6aaa5a;--mist:#c8dfc0;--fog:#e8f0e4;--white:#f5f8f3;--stone:#8a9e85;--amber:#c8820a;--ink:#0f1a0f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bog);font-family:'Inter',sans-serif;color:var(--white);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+#app{width:100%;max-width:480px;min-height:100vh;display:flex;flex-direction:column;position:relative;z-index:1}
+header{padding:20px 24px 16px;display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-leaf{width:32px;height:32px;background:linear-gradient(135deg,var(--clover),var(--lichen));border-radius:50% 10% 50% 10%;display:flex;align-items:center;justify-content:center;font-size:16px;transform:rotate(-20deg)}
+.logo-text{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:var(--white)}
+.logo-text span{color:var(--clover);font-style:italic}
+.badge{background:rgba(106,170,90,0.15);border:1px solid rgba(106,170,90,0.3);border-radius:20px;padding:4px 10px;font-size:11px;color:var(--clover)}
+.hero{padding:8px 24px 24px}
+.hero h1{font-family:'Playfair Display',serif;font-size:28px;font-weight:700;line-height:1.2;margin-bottom:8px}
+.hero h1 em{color:var(--clover);font-style:italic}
+.hero p{font-size:14px;color:var(--stone);line-height:1.6}
+.scanner-card{margin:0 16px;background:rgba(255,255,255,0.04);border:1px solid rgba(106,170,90,0.2);border-radius:20px;overflow:hidden}
+.camera-area{position:relative;width:100%;aspect-ratio:4/3;background:var(--moss);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
+.camera-area img#preview{width:100%;height:100%;object-fit:cover;display:none}
+.camera-placeholder{display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--stone);pointer-events:none}
+.camera-icon{width:64px;height:64px;border:2px dashed rgba(106,170,90,0.4);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px}
+.camera-placeholder p{font-size:14px;text-align:center;line-height:1.5;padding:0 20px}
+.btn-row{display:flex;gap:10px;padding:14px}
+.btn-camera{flex:1;background:linear-gradient(135deg,var(--lichen),var(--clover));border:none;border-radius:12px;padding:14px;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-gallery{background:rgba(255,255,255,0.06);border:1px solid rgba(106,170,90,0.25);border-radius:12px;padding:14px 18px;color:var(--mist);font-size:14px;cursor:pointer}
+#file-input{display:none}
+.btn-scan-wrap{padding:0 16px 16px}
+.btn-scan{width:100%;background:var(--clover);border:none;border-radius:14px;padding:16px;color:var(--ink);font-size:16px;font-weight:600;cursor:pointer;display:none;align-items:center;justify-content:center;gap:10px}
+.btn-scan.visible{display:flex}
+</style>
+</head><body>
+<div id="app">
+<header>
+<div class="logo">
+<div class="logo-leaf">🌿</div>
+<div class="logo-text">Éire <span>Flora</span></div>
+</div>
+<div class="badge">Ireland 🇮🇪</div>
+</header>
+<div class="hero">
+<h1>Scan any<br><em>wild plant</em></h1>
+<p>Point your camera at a plant — AI will identify it and tell you everything about it.</p>
+</div>
+<div class="scanner-card">
+<div class="camera-area" onclick="document.getElementById('file-camera').click()">
+<img id="preview" alt="Plant preview" />
+<div class="camera-placeholder" id="placeholder">
+<div class="camera-icon">📷</div>
+<p>Tap to take a photo<br>or choose from gallery</p>
+</div>
+</div>
+<div class="btn-row">
+<button class="btn-camera" onclick="document.getElementById('file-camera').click()">📸 Take Photo</button>
+<button class="btn-gallery" onclick="document.getElementById('file-gallery').click()">🖼️ Gallery</button>
+</div>
+</div>
+<input type="file" id="file-camera" accept="image/*" capture="environment" onchange="handleImage(this)">
+<input type="file" id="file-gallery" accept="image/*" onchange="handleImage(this)">
+<div class="btn-scan-wrap">
+<button class="btn-scan" id="btn-scan" onclick="scanPlant()">🔍 Identify Plant</button>
+</div>
+<div id="loading" style="display:none;text-align:center;padding:28px;font-size:14px;color:#8a9e85">🍃 Analysing your plant...</div>
+<div id="error-card" style="display:none;margin:0 16px;background:rgba(200,130,10,0.08);border:1px solid rgba(200,130,10,0.25);border-radius:16px;padding:16px;font-size:14px;color:#e8c070"></div>
+<div id="result-card" style="display:none;margin:0 16px 16px;background:rgba(255,255,255,0.05);border:1px solid rgba(106,170,90,0.25);border-radius:20px;padding:20px">
+<div id="result-icon" style="font-size:40px;margin-bottom:8px">🌿</div>
+<div id="result-common" style="font-size:22px;font-weight:700;margin-bottom:4px"></div>
+<div id="result-latin" style="font-size:13px;color:#8a9e85;font-style:italic;margin-bottom:12px"></div>
+<div id="result-desc" style="font-size:14px;line-height:1.7;color:#c8dfc0;margin-bottom:12px"></div>
+<div id="result-tags" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+</div>
+</div><script>
+let imageBase64=null;
+function handleImage(input){
+const file=input.files[0];if(!file)return;
+const reader=new FileReader();
+reader.onload=(e)=>{
+const dataUrl=e.target.result;
+imageBase64=dataUrl.split(',')[1];
+const preview=document.getElementById('preview');
+preview.src=dataUrl;preview.style.display='block';
+document.getElementById('placeholder').style.display='none';
+document.getElementById('btn-scan').classList.add('visible');
+document.getElementById('result-card').style.display='none';
+document.getElementById('error-card').style.display='none';
+};reader.readAsDataURL(file);}
+async function scanPlant(){
+if(!imageBase64)return;
+const btn=document.getElementById('btn-scan');
+btn.disabled=true;btn.textContent='Identifying...';
+document.getElementById('loading').style.display='block';
+document.getElementById('result-card').style.display='none';
+document.getElementById('error-card').style.display='none';
+try{
+const response=await fetch('https://api.anthropic.com/v1/messages',{
+method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1000,
+system:`You are an Irish botanist AI. Identify the plant and respond ONLY with JSON:
+{"found":true,"commonName":"name","latinName":"latin","confidence":85,"emoji":"🌿","description":"2-3 sentences about this plant in Ireland","tags":["tag1","tag2"],"dangerous":false,"irishNative":true}
+If not a plant: {"found":false,"reason":"explanation"}`,
+messages:[{role:'user',content:[
+{type:'image',source:{type:'base64',media_type:'image/jpeg',data:imageBase64}},
+{type:'text',text:'Identify this plant.'}
+]}]})});
+const data=await response.json();
+const raw=data.content?.map(b=>b.text||'').join('')||'';
+let result;
+try{result=JSON.parse(raw.replace(/```json|```/g,'').trim());}
+catch{throw new Error('Parse error');}
+document.getElementById('loading').style.display='none';
+if(!result.found){
+document.getElementById('error-card').style.display='block';
+document.getElementById('error-card').textContent='⚠️ '+( result.reason||'Could not identify. Try clearer photo.');
+}else{
+document.getElementById('result-icon').textContent=result.emoji||'🌿';
+document.getElementById('result-common').textContent=result.commonName||'';
+document.getElementById('result-latin').textContent=result.latinName||'';
+document.getElementById('result-desc').textContent=result.description||'';
+const tags=document.getElementById('result-tags');tags.innerHTML='';
+if(result.irishNative)tags.innerHTML+='<span style="background:rgba(106,170,90,0.12);border:1px solid rgba(106,170,90,0.25);border-radius:20px;padding:4px 10px;font-size:12px;color:#6aaa5a">🇮🇪 Irish Native</span>';
+(result.tags||[]).forEach(t=>{tags.innerHTML+='<span style="background:rgba(106,170,90,0.12);border:1px solid rgba(106,170,90,0.25);border-radius:20px;padding:4px 10px;font-size:12px;color:#6aaa5a">'+t+'</span>';});
+document.getElementById('result-card').style.display='block';
+}}catch(err){
+document.getElementById('loading').style.display='none';
+document.getElementById('error-card').style.display='block';
+document.getElementById('error-card').textContent='⚠️ Something went wrong. Try again.';
+}finally{btn.disabled=false;btn.innerHTML='🔍 Identify Again';}}
+</script>
+</body>
+</html>
